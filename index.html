@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>My コーデ記録</title>
+    <!-- PWAとして認識させるためのマニフェスト -->
+    <link rel="manifest" href="manifest.json">
+    <style>
+        :root {
+            --primary: #333;
+            --bg: #f5f5f7;
+            --card-bg: #ffffff;
+            --text: #1d1d1f;
+        }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background-color: var(--bg);
+            color: var(--text);
+            margin: 0;
+            padding: 20px 15px;
+        }
+        h1, h2 { text-align: center; font-size: 1.5rem; }
+        
+        /* 入力フォームのスタイル */
+        .form-container {
+            background: var(--card-bg);
+            padding: 20px;
+            border-radius: 12px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.05);
+            margin-bottom: 30px;
+        }
+        label {
+            display: block;
+            margin-top: 10px;
+            font-weight: bold;
+            font-size: 0.9rem;
+        }
+        input, textarea {
+            width: 100%;
+            padding: 12px;
+            margin-top: 5px;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            box-sizing: border-box;
+            font-size: 1rem;
+        }
+        button {
+            width: 100%;
+            padding: 15px;
+            margin-top: 20px;
+            background-color: var(--primary);
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-size: 1rem;
+            font-weight: bold;
+            cursor: pointer;
+        }
+        button:active { opacity: 0.8; }
+        
+        /* コーデ一覧（カード形式）のスタイル */
+        .outfit-card {
+            background: var(--card-bg);
+            padding: 15px;
+            border-radius: 12px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+            margin-bottom: 15px;
+        }
+        .outfit-title {
+            font-size: 1.2rem;
+            font-weight: bold;
+            margin: 0 0 10px 0;
+            border-bottom: 2px solid var(--bg);
+            padding-bottom: 5px;
+        }
+        .outfit-details p { margin: 5px 0; font-size: 0.95rem; }
+        .outfit-details span { font-weight: bold; color: #666; font-size: 0.85rem; display: inline-block; width: 80px;}
+        
+        /* ボタンエリア */
+        .action-buttons {
+            display: flex;
+            gap: 10px;
+            margin-top: 15px;
+        }
+        .edit-btn { background-color: #4CAF50; margin-top: 0; padding: 10px; }
+        .delete-btn { background-color: #f44336; margin-top: 0; padding: 10px; }
+    </style>
+</head>
+<body>
+
+    <h1>My コーデ記録</h1>
+
+    <div class="form-container">
+        <h2 id="form-title">新しいコーデを登録</h2>
+        <input type="hidden" id="outfit-id">
+        
+        <label>コーデの名前</label>
+        <input type="text" id="name" placeholder="例: 秋のカフェデート" required>
+        
+        <label>トップス</label>
+        <input type="text" id="tops" placeholder="例: 白のニット">
+        
+        <label>ボトムス</label>
+        <input type="text" id="bottoms" placeholder="例: デニムパンツ">
+        
+        <label>アクセサリー</label>
+        <input type="text" id="accessory" placeholder="例: シルバーネックレス">
+        
+        <label>靴</label>
+        <input type="text" id="shoes" placeholder="例: 黒のローファー">
+        
+        <label>カバン</label>
+        <input type="text" id="bag" placeholder="例: レザートート">
+        
+        <label>メモ</label>
+        <textarea id="memo" rows="3" placeholder="例: 気温20度の日にちょうどいい"></textarea>
+        
+        <button onclick="saveOutfit()" id="save-btn">保存する</button>
+    </div>
+
+    <h2>コーデ一覧</h2>
+    <div id="outfit-list"></div>
+
+    <script>
+        // データの読み込み
+        let outfits = JSON.parse(localStorage.getItem('myOutfits')) || [];
+
+        // 画面表示
+        function renderOutfits() {
+            const list = document.getElementById('outfit-list');
+            list.innerHTML = '';
+
+            if (outfits.length === 0) {
+                list.innerHTML = '<p style="text-align:center; color:#666;">まだ記録がありません。</p>';
+                return;
+            }
+
+            outfits.forEach(outfit => {
+                const card = document.createElement('div');
+                card.className = 'outfit-card';
+                card.innerHTML = `
+                    <h3 class="outfit-title">${outfit.name}</h3>
+                    <div class="outfit-details">
+                        <p><span>トップス</span> ${outfit.tops || '-'}</p>
+                        <p><span>ボトムス</span> ${outfit.bottoms || '-'}</p>
+                        <p><span>アクセ</span> ${outfit.accessory || '-'}</p>
+                        <p><span>靴</span> ${outfit.shoes || '-'}</p>
+                        <p><span>カバン</span> ${outfit.bag || '-'}</p>
+                        <p><span>メモ</span> ${outfit.memo || '-'}</p>
+                    </div>
+                    <div class="action-buttons">
+                        <button class="edit-btn" onclick="editOutfit(${outfit.id})">編集</button>
+                        <button class="delete-btn" onclick="deleteOutfit(${outfit.id})">削除</button>
+                    </div>
+                `;
+                list.appendChild(card);
+            });
+        }
+
+        // 保存機能（新規追加・更新）
+        function saveOutfit() {
+            const idInput = document.getElementById('outfit-id').value;
+            
+            const newOutfit = {
+                id: idInput ? parseInt(idInput) : Date.now(),
+                name: document.getElementById('name').value,
+                tops: document.getElementById('tops').value,
+                bottoms: document.getElementById('bottoms').value,
+                accessory: document.getElementById('accessory').value,
+                shoes: document.getElementById('shoes').value,
+                bag: document.getElementById('bag').value,
+                memo: document.getElementById('memo').value
+            };
+
+            if (!newOutfit.name) {
+                alert('コーデの名前は必須です。');
+                return;
+            }
+
+            if (idInput) {
+                // 編集モード
+                outfits = outfits.map(o => o.id === newOutfit.id ? newOutfit : o);
+                document.getElementById('form-title').innerText = '新しいコーデを登録';
+                document.getElementById('save-btn').innerText = '保存する';
+            } else {
+                // 新規追加モード
+                outfits.unshift(newOutfit); // 先頭に追加
+            }
+
+            localStorage.setItem('myOutfits', JSON.stringify(outfits));
+            clearForm();
+            renderOutfits();
+            window.scrollTo(0, 0); // 上にスクロール
+        }
+
+        // 編集機能（フォームに値をセット）
+        function editOutfit(id) {
+            const outfit = outfits.find(o => o.id === id);
+            if (!outfit) return;
+
+            document.getElementById('outfit-id').value = outfit.id;
+            document.getElementById('name').value = outfit.name;
+            document.getElementById('tops').value = outfit.tops;
+            document.getElementById('bottoms').value = outfit.bottoms;
+            document.getElementById('accessory').value = outfit.accessory;
+            document.getElementById('shoes').value = outfit.shoes;
+            document.getElementById('bag').value = outfit.bag;
+            document.getElementById('memo').value = outfit.memo;
+
+            document.getElementById('form-title').innerText = 'コーデを編集';
+            document.getElementById('save-btn').innerText = '更新する';
+            window.scrollTo(0, 0); // フォームへスクロール
+        }
+
+        // 削除機能
+        function deleteOutfit(id) {
+            if (confirm('本当にこのコーデを削除しますか？')) {
+                outfits = outfits.filter(o => o.id !== id);
+                localStorage.setItem('myOutfits', JSON.stringify(outfits));
+                renderOutfits();
+            }
+        }
+
+        // フォームのリセット
+        function clearForm() {
+            document.getElementById('outfit-id').value = '';
+            document.getElementById('name').value = '';
+            document.getElementById('tops').value = '';
+            document.getElementById('bottoms').value = '';
+            document.getElementById('accessory').value = '';
+            document.getElementById('shoes').value = '';
+            document.getElementById('bag').value = '';
+            document.getElementById('memo').value = '';
+        }
+
+        // 初期表示
+        renderOutfits();
+    </script>
+</body>
+</html>
